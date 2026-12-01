@@ -2,13 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Text;
 
-enum CihazTuru
-{
-    Lamba = 1,
-    Klima,
-    GuvenlikSistemi
-}
-
 interface IAyarlanabilir
 {
     string AyarAdi { get; }
@@ -20,14 +13,14 @@ abstract class Cihaz
 {
     public int Kimlik { get; private set; }
     public string Ad { get; private set; }
-    public CihazTuru Tur { get; private set; }
     public bool AcikMi { get; private set; }
 
-    protected Cihaz(int kimlik, string ad, CihazTuru tur)
+    public abstract string Tur { get; }
+
+    protected Cihaz(int kimlik, string ad)
     {
         Kimlik = kimlik;
         Ad = ad;
-        Tur = tur;
         AcikMi = false;
     }
 
@@ -43,20 +36,31 @@ abstract class Cihaz
         Console.WriteLine(Ad + " kapandı.");
     }
 
+    protected virtual string EkBilgi()
+    {
+        return "";
+    }
+
     public void BilgileriGoster()
     {
         string durum = AcikMi ? "Açık" : "Kapalı";
-        Console.WriteLine($"{Kimlik} - {Ad} - {Tur} - {durum}");
+        string ek = EkBilgi();
+        if (ek == "")
+            Console.WriteLine($"{Kimlik} - {Ad} - {Tur} - {durum}");
+        else
+            Console.WriteLine($"{Kimlik} - {Ad} - {Tur} - {durum} - {ek}");
     }
 }
 
 class Lamba : Cihaz, IAyarlanabilir
 {
     public int Parlaklik { get; private set; }
+
+    public override string Tur => "Lamba";
     public string AyarAdi => "Parlaklık";
     public string AyarAraligi => "1-100";
 
-    public Lamba(int kimlik, string ad) : base(kimlik, ad, CihazTuru.Lamba)
+    public Lamba(int kimlik, string ad) : base(kimlik, ad)
     {
         Parlaklik = 50;
     }
@@ -69,15 +73,22 @@ class Lamba : Cihaz, IAyarlanabilir
         Parlaklik = deger;
         return true;
     }
+
+    protected override string EkBilgi()
+    {
+        return $"Parlaklık: %{Parlaklik}";
+    }
 }
 
 class Klima : Cihaz, IAyarlanabilir
 {
     public int HedefSicaklik { get; private set; }
-    public string AyarAdi => "Hedef sıcaklık";
-    public string AyarAraligi => "16-30 °C";
 
-    public Klima(int kimlik, string ad) : base(kimlik, ad, CihazTuru.Klima)
+    public override string Tur => "Klima";
+    public string AyarAdi => "Hedef sıcaklık";
+    public string AyarAraligi => "16-30 derece";
+
+    public Klima(int kimlik, string ad) : base(kimlik, ad)
     {
         HedefSicaklik = 24;
     }
@@ -90,11 +101,18 @@ class Klima : Cihaz, IAyarlanabilir
         HedefSicaklik = deger;
         return true;
     }
+
+    protected override string EkBilgi()
+    {
+        return $"Hedef sıcaklık: {HedefSicaklik} derece";
+    }
 }
 
 class GuvenlikSistemi : Cihaz
 {
-    public GuvenlikSistemi(int kimlik, string ad) : base(kimlik, ad, CihazTuru.GuvenlikSistemi)
+    public override string Tur => "GuvenlikSistemi";
+
+    public GuvenlikSistemi(int kimlik, string ad) : base(kimlik, ad)
     {
     }
 }
@@ -113,7 +131,7 @@ class Program
 
         while (true)
         {
-            Console.WriteLine("\n1-Listele 2-Ekle 3-Aç 4-Kapat 0-Çıkış");
+            Console.WriteLine("\n1-Listele 2-Ekle 3-Aç 4-Kapat 5-Cihaz Ayarla 0-Çıkış");
             Console.Write("Seçim: ");
             string secim = Console.ReadLine();
 
@@ -125,6 +143,8 @@ class Program
                 Ekle();
             else if (secim == "3" || secim == "4")
                 AcKapat(secim == "3");
+            else if (secim == "5")
+                Ayarla();
             else
                 Console.WriteLine("Geçersiz seçim.");
         }
@@ -182,6 +202,35 @@ class Program
             c.Kapat();
     }
 
+    static void Ayarla()
+    {
+        Cihaz c = CihazBul(SayiOku("Kimlik: "));
+        if (c == null)
+        {
+            Console.WriteLine("Cihaz bulunamadı.");
+            return;
+        }
+
+        IAyarlanabilir ayarlanabilir = c as IAyarlanabilir;
+        if (ayarlanabilir == null)
+        {
+            Console.WriteLine(c.Ad + " ayarlanabilir bir cihaz değil.");
+            return;
+        }
+
+        if (!c.AcikMi)
+        {
+            Console.WriteLine(c.Ad + " kapalı. Önce cihazı açın.");
+            return;
+        }
+
+        int deger = SayiOku($"{ayarlanabilir.AyarAdi} ({ayarlanabilir.AyarAraligi}): ");
+        if (ayarlanabilir.Ayarla(deger))
+            Console.WriteLine($"{c.Ad}: {ayarlanabilir.AyarAdi} {deger} olarak ayarlandı.");
+        else
+            Console.WriteLine($"Geçersiz değer. {ayarlanabilir.AyarAdi} değiştirilmedi.");
+    }
+
     static Cihaz CihazBul(int kimlik)
     {
         foreach (Cihaz c in cihazlar)
@@ -201,5 +250,3 @@ class Program
         return sayi;
     }
 }
-
-// SADECE İLK 7 MADDE YAPILMIŞTIR, GERİSİ EKLENECEK
