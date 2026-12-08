@@ -1,0 +1,383 @@
+using System;
+using System.Collections.Generic;
+using System.Text;
+
+interface IBildirimServisi
+{
+    void BildirimGonder(string mesaj);
+}
+
+class KonsolBildirimServisi : IBildirimServisi
+{
+    public void BildirimGonder(string mesaj)
+    {
+        Console.WriteLine("Bildirim: " + mesaj);
+    }
+}
+
+interface IAyarlanabilir
+{
+    string AyarAdi { get; }
+    string AyarAraligi { get; }
+    bool Ayarla(int deger);
+}
+
+abstract class Cihaz
+{
+    public int Kimlik { get; private set; }
+    public string Ad { get; private set; }
+    public bool AcikMi { get; private set; }
+
+    public abstract string Tur { get; }
+
+    protected Cihaz(int kimlik, string ad)
+    {
+        Kimlik = kimlik;
+        Ad = ad;
+        AcikMi = false;
+    }
+
+    public void Ac()
+    {
+        AcikMi = true;
+    }
+
+    public void Kapat()
+    {
+        AcikMi = false;
+    }
+
+    protected virtual string EkBilgi()
+    {
+        return "";
+    }
+
+    public string Bilgi()
+    {
+        string durum = AcikMi ? "Açık" : "Kapalı";
+        string ek = EkBilgi();
+        if (ek == "")
+            return $"{Kimlik} - {Ad} - {Tur} - {durum}";
+        return $"{Kimlik} - {Ad} - {Tur} - {durum} - {ek}";
+    }
+}
+
+class Lamba : Cihaz, IAyarlanabilir
+{
+    public int Parlaklik { get; private set; }
+
+    public override string Tur => "Lamba";
+    public string AyarAdi => "Parlaklık";
+    public string AyarAraligi => "1-100";
+
+    public Lamba(int kimlik, string ad) : base(kimlik, ad)
+    {
+        Parlaklik = 50;
+    }
+
+    public bool Ayarla(int deger)
+    {
+        if (deger < 1 || deger > 100)
+            return false;
+
+        Parlaklik = deger;
+        return true;
+    }
+
+    protected override string EkBilgi()
+    {
+        return $"Parlaklık: %{Parlaklik}";
+    }
+}
+
+class Klima : Cihaz, IAyarlanabilir
+{
+    public int HedefSicaklik { get; private set; }
+
+    public override string Tur => "Klima";
+    public string AyarAdi => "Hedef sıcaklık";
+    public string AyarAraligi => "16-30 derece";
+
+    public Klima(int kimlik, string ad) : base(kimlik, ad)
+    {
+        HedefSicaklik = 24;
+    }
+
+    public bool Ayarla(int deger)
+    {
+        if (deger < 16 || deger > 30)
+            return false;
+
+        HedefSicaklik = deger;
+        return true;
+    }
+
+    protected override string EkBilgi()
+    {
+        return $"Hedef sıcaklık: {HedefSicaklik} derece";
+    }
+}
+
+class GuvenlikSistemi : Cihaz
+{
+    public override string Tur => "GuvenlikSistemi";
+
+    public GuvenlikSistemi(int kimlik, string ad) : base(kimlik, ad)
+    {
+    }
+}
+
+class CihazYoneticisi
+{
+    private readonly List<Cihaz> cihazlar = new List<Cihaz>();
+    private readonly IBildirimServisi bildirimServisi;
+
+    public CihazYoneticisi(IBildirimServisi bildirimServisi)
+    {
+        this.bildirimServisi = bildirimServisi;
+    }
+
+    public bool CihazEkle(Cihaz cihaz, out string hata)
+    {
+        if (CihazBul(cihaz.Kimlik) != null)
+        {
+            hata = "Bu kimlik zaten var.";
+            return false;
+        }
+
+        cihazlar.Add(cihaz);
+        hata = null;
+        bildirimServisi.BildirimGonder(cihaz.Ad + " eklendi.");
+        return true;
+    }
+
+    public Cihaz CihazBul(int kimlik)
+    {
+        foreach (Cihaz c in cihazlar)
+        {
+            if (c.Kimlik == kimlik)
+                return c;
+        }
+        return null;
+    }
+
+    public IReadOnlyList<Cihaz> CihazlariListele()
+    {
+        return cihazlar.AsReadOnly();
+    }
+
+    public bool CihazAc(int kimlik, out string hata)
+    {
+        Cihaz c = CihazBul(kimlik);
+        if (c == null)
+        {
+            hata = "Cihaz bulunamadı.";
+            return false;
+        }
+        if (c.AcikMi)
+        {
+            hata = c.Ad + " zaten açık, tekrar açılamaz.";
+            return false;
+        }
+
+        c.Ac();
+        hata = null;
+        bildirimServisi.BildirimGonder(c.Ad + " açıldı.");
+        return true;
+    }
+
+    public bool CihazKapat(int kimlik, out string hata)
+    {
+        Cihaz c = CihazBul(kimlik);
+        if (c == null)
+        {
+            hata = "Cihaz bulunamadı.";
+            return false;
+        }
+        if (!c.AcikMi)
+        {
+            hata = c.Ad + " zaten kapalı.";
+            return false;
+        }
+
+        c.Kapat();
+        hata = null;
+        bildirimServisi.BildirimGonder(c.Ad + " kapandı.");
+        return true;
+    }
+
+    public bool AyarlanabilirCihazGetir(int kimlik, out IAyarlanabilir ayarlanabilir, out string hata)
+    {
+        ayarlanabilir = null;
+
+        Cihaz c = CihazBul(kimlik);
+        if (c == null)
+        {
+            hata = "Cihaz bulunamadı.";
+            return false;
+        }
+
+        ayarlanabilir = c as IAyarlanabilir;
+        if (ayarlanabilir == null)
+        {
+            hata = c.Ad + " ayarlanabilir bir cihaz değil.";
+            return false;
+        }
+
+        if (!c.AcikMi)
+        {
+            ayarlanabilir = null;
+            hata = c.Ad + " kapalı. Önce cihazı açın.";
+            return false;
+        }
+
+        hata = null;
+        return true;
+    }
+
+    public bool CihazAyarla(int kimlik, int deger, out string hata)
+    {
+        IAyarlanabilir ayarlanabilir;
+        if (!AyarlanabilirCihazGetir(kimlik, out ayarlanabilir, out hata))
+            return false;
+
+        if (!ayarlanabilir.Ayarla(deger))
+        {
+            hata = $"Geçersiz değer. {ayarlanabilir.AyarAdi} değiştirilmedi.";
+            return false;
+        }
+
+        Cihaz c = CihazBul(kimlik);
+        bildirimServisi.BildirimGonder($"{c.Ad}: {ayarlanabilir.AyarAdi} {deger} olarak ayarlandı.");
+        return true;
+    }
+}
+
+class Program
+{
+    static CihazYoneticisi yonetici;
+
+    static void Main(string[] args)
+    {
+        Console.OutputEncoding = Encoding.UTF8;
+
+        IBildirimServisi bildirimServisi = new KonsolBildirimServisi();
+        yonetici = new CihazYoneticisi(bildirimServisi);
+
+        string hata;
+        yonetici.CihazEkle(new Lamba(1, "Salon Lambası"), out hata);
+        yonetici.CihazEkle(new Klima(2, "Klima"), out hata);
+        yonetici.CihazEkle(new GuvenlikSistemi(3, "Alarm"), out hata);
+
+        while (true)
+        {
+            Console.WriteLine("\n1-Listele 2-Ekle 3-Aç 4-Kapat 5-Cihaz Ayarla 0-Çıkış");
+            Console.Write("Seçim: ");
+            string secim = Console.ReadLine();
+
+            if (secim == null || secim == "0")
+                break;
+            else if (secim == "1")
+                Listele();
+            else if (secim == "2")
+                Ekle();
+            else if (secim == "3")
+                Ac();
+            else if (secim == "4")
+                Kapat();
+            else if (secim == "5")
+                Ayarla();
+            else
+                Console.WriteLine("Geçersiz seçim.");
+        }
+    }
+
+    static void Listele()
+    {
+        if (yonetici.CihazlariListele().Count == 0)
+        {
+            Console.WriteLine("Kayıtlı cihaz yok.");
+            return;
+        }
+
+        foreach (Cihaz c in yonetici.CihazlariListele())
+            Console.WriteLine(c.Bilgi());
+    }
+
+    static void Ekle()
+    {
+        int kimlik = SayiOku("Kimlik: ");
+        if (yonetici.CihazBul(kimlik) != null)
+        {
+            Console.WriteLine("Bu kimlik zaten var.");
+            return;
+        }
+
+        Console.Write("Ad: ");
+        string ad = Console.ReadLine();
+        if (string.IsNullOrWhiteSpace(ad))
+        {
+            Console.WriteLine("Ad boş bırakılamaz.");
+            return;
+        }
+
+        int tur = SayiOku("Tür (1-Lamba 2-Klima 3-GuvenlikSistemi): ");
+
+        Cihaz yeni;
+        if (tur == 1)
+            yeni = new Lamba(kimlik, ad);
+        else if (tur == 2)
+            yeni = new Klima(kimlik, ad);
+        else if (tur == 3)
+            yeni = new GuvenlikSistemi(kimlik, ad);
+        else
+        {
+            Console.WriteLine("Geçersiz tür.");
+            return;
+        }
+
+        string hata;
+        if (!yonetici.CihazEkle(yeni, out hata))
+            Console.WriteLine(hata);
+    }
+
+    static void Ac()
+    {
+        string hata;
+        if (!yonetici.CihazAc(SayiOku("Kimlik: "), out hata))
+            Console.WriteLine(hata);
+    }
+
+    static void Kapat()
+    {
+        string hata;
+        if (!yonetici.CihazKapat(SayiOku("Kimlik: "), out hata))
+            Console.WriteLine(hata);
+    }
+
+    static void Ayarla()
+    {
+        int kimlik = SayiOku("Kimlik: ");
+
+        IAyarlanabilir ayarlanabilir;
+        string hata;
+        if (!yonetici.AyarlanabilirCihazGetir(kimlik, out ayarlanabilir, out hata))
+        {
+            Console.WriteLine(hata);
+            return;
+        }
+
+        int deger = SayiOku($"{ayarlanabilir.AyarAdi} ({ayarlanabilir.AyarAraligi}): ");
+        if (!yonetici.CihazAyarla(kimlik, deger, out hata))
+            Console.WriteLine(hata);
+    }
+
+    static int SayiOku(string mesaj)
+    {
+        int sayi;
+        Console.Write(mesaj);
+        while (!int.TryParse(Console.ReadLine(), out sayi))
+            Console.Write("Sayı girin: ");
+        return sayi;
+    }
+}
