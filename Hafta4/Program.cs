@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Text;
 
 interface IBildirimServisi
@@ -12,6 +13,51 @@ class KonsolBildirimServisi : IBildirimServisi
     public void BildirimGonder(string mesaj)
     {
         Console.WriteLine("Bildirim: " + mesaj);
+    }
+}
+
+interface IKayitServisi
+{
+    void KayitEkle(string mesaj);
+    IReadOnlyList<string> KayitlariOku();
+}
+
+class DosyaKayitServisi : IKayitServisi
+{
+    private readonly string dosyaYolu;
+
+    public DosyaKayitServisi(string dosyaYolu)
+    {
+        this.dosyaYolu = dosyaYolu;
+    }
+
+    public void KayitEkle(string mesaj)
+    {
+        string satir = $"{DateTime.Now:dd.MM.yyyy HH:mm:ss} - {mesaj}";
+        try
+        {
+            File.AppendAllText(dosyaYolu, satir + Environment.NewLine, Encoding.UTF8);
+        }
+        catch (Exception)
+        {
+            Console.WriteLine("Kayıt dosyaya yazılamadı.");
+        }
+    }
+
+    public IReadOnlyList<string> KayitlariOku()
+    {
+        if (!File.Exists(dosyaYolu))
+            return new List<string>();
+
+        try
+        {
+            return File.ReadAllLines(dosyaYolu, Encoding.UTF8);
+        }
+        catch (Exception)
+        {
+            Console.WriteLine("Kayıt dosyası okunamadı.");
+            return new List<string>();
+        }
     }
 }
 
@@ -131,10 +177,18 @@ class CihazYoneticisi
 {
     private readonly List<Cihaz> cihazlar = new List<Cihaz>();
     private readonly IBildirimServisi bildirimServisi;
+    private readonly IKayitServisi kayitServisi;
 
-    public CihazYoneticisi(IBildirimServisi bildirimServisi)
+    public CihazYoneticisi(IBildirimServisi bildirimServisi, IKayitServisi kayitServisi)
     {
         this.bildirimServisi = bildirimServisi;
+        this.kayitServisi = kayitServisi;
+    }
+
+    private void IslemYapildi(string mesaj)
+    {
+        bildirimServisi.BildirimGonder(mesaj);
+        kayitServisi.KayitEkle(mesaj);
     }
 
     public bool CihazEkle(Cihaz cihaz, out string hata)
@@ -147,7 +201,7 @@ class CihazYoneticisi
 
         cihazlar.Add(cihaz);
         hata = null;
-        bildirimServisi.BildirimGonder(cihaz.Ad + " eklendi.");
+        IslemYapildi(cihaz.Ad + " eklendi.");
         return true;
     }
 
@@ -182,7 +236,7 @@ class CihazYoneticisi
 
         c.Ac();
         hata = null;
-        bildirimServisi.BildirimGonder(c.Ad + " açıldı.");
+        IslemYapildi(c.Ad + " açıldı.");
         return true;
     }
 
@@ -202,7 +256,7 @@ class CihazYoneticisi
 
         c.Kapat();
         hata = null;
-        bildirimServisi.BildirimGonder(c.Ad + " kapandı.");
+        IslemYapildi(c.Ad + " kapandı.");
         return true;
     }
 
@@ -248,14 +302,14 @@ class CihazYoneticisi
         }
 
         Cihaz c = CihazBul(kimlik);
-        bildirimServisi.BildirimGonder($"{c.Ad}: {ayarlanabilir.AyarAdi} {deger} olarak ayarlandı.");
+        IslemYapildi($"{c.Ad}: {ayarlanabilir.AyarAdi} {deger} olarak ayarlandı.");
         return true;
     }
 
     public void SenaryoCalistir(ISenaryo senaryo)
     {
         senaryo.Calistir(this);
-        bildirimServisi.BildirimGonder(senaryo.Ad + " senaryosu çalıştırıldı.");
+        IslemYapildi(senaryo.Ad + " senaryosu çalıştırıldı.");
     }
 }
 
@@ -315,6 +369,7 @@ class GeceSenaryosu : ISenaryo
 class Program
 {
     static CihazYoneticisi yonetici;
+    static IKayitServisi kayitServisi;
     static List<ISenaryo> senaryolar;
 
     static void Main(string[] args)
@@ -322,7 +377,8 @@ class Program
         Console.OutputEncoding = Encoding.UTF8;
 
         IBildirimServisi bildirimServisi = new KonsolBildirimServisi();
-        yonetici = new CihazYoneticisi(bildirimServisi);
+        kayitServisi = new DosyaKayitServisi("islem_gecmisi.txt");
+        yonetici = new CihazYoneticisi(bildirimServisi, kayitServisi);
 
         senaryolar = new List<ISenaryo>
         {
@@ -337,7 +393,15 @@ class Program
 
         while (true)
         {
-            Console.WriteLine("\n1-Listele 2-Ekle 3-Aç 4-Kapat 5-Cihaz Ayarla 6-Senaryo Çalıştır 0-Çıkış");
+            Console.WriteLine();
+            Console.WriteLine("1 - Cihazlari Listele");
+            Console.WriteLine("2 - Cihaz Ekle");
+            Console.WriteLine("3 - Cihaz Ac");
+            Console.WriteLine("4 - Cihaz Kapat");
+            Console.WriteLine("5 - Cihaz Ayarla");
+            Console.WriteLine("6 - Senaryo Calistir");
+            Console.WriteLine("7 - Islem Gecmisini Goster");
+            Console.WriteLine("0 - Cikis");
             Console.Write("Seçim: ");
             string secim = Console.ReadLine();
 
@@ -355,6 +419,8 @@ class Program
                 Ayarla();
             else if (secim == "6")
                 SenaryoSec();
+            else if (secim == "7")
+                GecmisiGoster();
             else
                 Console.WriteLine("Geçersiz seçim.");
         }
@@ -453,6 +519,19 @@ class Program
         }
 
         yonetici.SenaryoCalistir(senaryolar[secim - 1]);
+    }
+
+    static void GecmisiGoster()
+    {
+        IReadOnlyList<string> kayitlar = kayitServisi.KayitlariOku();
+        if (kayitlar.Count == 0)
+        {
+            Console.WriteLine("Henüz kayıt bulunmuyor.");
+            return;
+        }
+
+        foreach (string kayit in kayitlar)
+            Console.WriteLine(kayit);
     }
 
     static int SayiOku(string mesaj)
