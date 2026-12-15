@@ -39,7 +39,7 @@ Bir evdeki lamba, klima ve güvenlik sistemi gibi cihazları konsol üzerinden y
 
 ## Klasörler
 
-- Program.cs (kök): Hafta 1
+- Hafta1: İlk sürüm, tek Cihaz sınıfı ve CihazTuru enum
 - Hafta2: Abstract Cihaz, kalıtım ve IAyarlanabilir
 - Hafta3: CihazYoneticisi ve bildirim servisi
 - Hafta4: Otomasyon senaryoları ve dosya kaydı (final sürüm)
